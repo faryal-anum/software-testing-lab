@@ -27,3 +27,41 @@ class TestDesign(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+from decision_table import all_combinations, coverage_of_table, login_decision_table
+from state_machine import InvalidTransition, Order, all_transitions, transition_coverage
+
+class TestDecisionTable(unittest.TestCase):
+    def test_combination_count(self):
+        self.assertEqual(len(all_combinations(["a", "b", "c"])), 8)
+
+    def test_locked_account_always_denied(self):
+        for row, action in login_decision_table():
+            if row["account_locked"]:
+                self.assertIn("locked", action)
+
+    def test_only_one_allow_row(self):
+        allows = [a for _, a in login_decision_table() if a == "allow login"]
+        self.assertEqual(len(allows), 1)
+
+    def test_table_coverage(self):
+        table = login_decision_table()
+        self.assertEqual(coverage_of_table(table, set(range(len(table)))), 1.0)
+
+class TestStateMachine(unittest.TestCase):
+    def test_happy_path(self):
+        order = Order()
+        for event in ["pay", "ship", "deliver"]:
+            order.apply(event)
+        self.assertEqual(order.state, "delivered")
+        self.assertEqual(order.history, ["placed", "paid", "shipped", "delivered"])
+
+    def test_invalid_transition_rejected(self):
+        order = Order()
+        order.apply("cancel")
+        with self.assertRaises(InvalidTransition):
+            order.apply("pay")
+
+    def test_transition_coverage(self):
+        exercised = {("placed", "pay", "paid"), ("paid", "ship", "shipped")}
+        self.assertAlmostEqual(transition_coverage(exercised), 2 / len(all_transitions()))
